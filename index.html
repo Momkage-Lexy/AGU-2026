@@ -99,7 +99,7 @@
 
         @media (min-width: 768px){
             .form-inner{
-                justify-content: center; 
+                justify-content: center;
             }
         }
 
@@ -938,7 +938,7 @@
             align-items: center;
         }
 
-        .top-nav img{    
+        .top-nav img{
             height: 80px;
             max-height: 80px;
             padding-left: 20px;
@@ -974,7 +974,7 @@
             margin-top: 20px;
             margin-bottom: 100px;
         }
-        
+
         .checkbox-tile input[type="checkbox"]{
             position: absolute;
             opacity: 0;
@@ -1026,7 +1026,31 @@
         .radio-glow.glow-active .radio-option, .radio-glow:hover .radio-option{
             border: 2px solid #d73f09;
             border-radius: 5px;
-            
+
+        }
+
+        /* -------------------------------
+           MULTI-SELECT CARDS (question 4)
+           Same look as the radio cards; selected cards get the
+           same orange border, and more than one can be selected.
+        --------------------------------*/
+        .multi-option input[type="checkbox"] {
+            display: none;
+        }
+
+        .select-all-hint {
+            flex-basis: 100%;
+            margin: -10px 0 0;
+            color: #666;
+            font-size: 1rem;
+        }
+
+        /* Text box that appears when "Other" is selected */
+        .other-text-wrap {
+            flex-basis: 100%;
+            display: flex;
+            justify-content: center;
+            margin-top: 10px;
         }
     </style>
 </head>
@@ -1156,7 +1180,7 @@
                                 d="M25 35.5C24.1716 35.5 23.5 36.1716 23.5 37C23.5 37.8284 24.1716 38.5 25 38.5V35.5ZM49.0607 38.0607C49.6464 37.4749 49.6464 36.5251 49.0607 35.9393L39.5147 26.3934C38.9289 25.8076 37.9792 25.8076 37.3934 26.3934C36.8076 26.9792 36.8076 27.9289 37.3934 28.5147L45.8787 37L37.3934 45.4853C36.8076 46.0711 36.8076 47.0208 37.3934 47.6066C37.9792 48.1924 38.9289 48.1924 39.5147 47.6066L49.0607 38.0607ZM25 38.5L48 38.5V35.5L25 35.5V38.5Z"
                                 ></path>
                             </svg></p>
-                    </button> 
+                    </button>
                 </div>
             </div>
 
@@ -1351,6 +1375,27 @@
         ];
 
         let questions = round1Questions;
+
+        // The multi-select option that reveals a text box
+        const OTHER_OPTION = "Other";
+
+        // Select or unselect one multi-select card
+        function setMultiSelected(card, on) {
+            const input = card.querySelector("input");
+            input.checked = on;
+            card.classList.toggle("glow-active", on);
+            card.querySelector(".radio-option").classList.toggle("selected", on);
+
+            if (input.value === OTHER_OPTION) {
+                const wrap = document.getElementById("otherTextWrap");
+                const text = document.getElementById("otherTextInput");
+                if (!wrap) return;
+                wrap.classList.toggle("hide", !on);
+                if (on) text.focus();
+                else text.value = "";
+            }
+        }
+
         let qIndex = 0;
 
         const answers = {
@@ -1575,7 +1620,7 @@
                 transitionWrapper.classList.add("pre-grow");
                 requestAnimationFrame(() => {
                     transitionWrapper.classList.remove("pre-grow");
-                    isTransitioning = false;   
+                    isTransitioning = false;
                 });
             }, 300);
         }
@@ -1637,34 +1682,55 @@
             questionInput.placeholder = "";
 
             /* -----------------------------------
-            CHECKBOX QUESTION (grid tiles)
+            CHECKBOX QUESTION (multi-select cards)
             ----------------------------------- */
             if (q.isCheckbox) {
-                radioContainer.classList.add("checkbox-grid");
-                formInner.classList.add("tall-content");
-                submitButton.classList.remove("hide"); // checkboxes NEED a submit button
+                submitButton.classList.remove("hide"); // multi-select needs a Next button
+
+                const hint = document.createElement("p");
+                hint.className = "select-all-hint";
+                hint.textContent = "Select all that apply.";
+                radioContainer.appendChild(hint);
+
                 q.options.forEach((opt, idx) => {
-                    const clean = opt.toLowerCase().replace(/,/g, "").replace(/ /g, "-");
+                    const clean = opt.toLowerCase().replace(/\//g, "").replace(/,/g, "").replace(/ /g, "-");
                     const id = `chk-${idx}`;
 
-                    const tile = document.createElement("div");
-                    tile.className = "checkbox-tile";
-                    tile.setAttribute("data-label", opt);
-
-                    tile.innerHTML = `
-                        <img src="windows/wwwroot/assets/images/${clean}.png" alt="${opt}">
-                        <input type="checkbox" id="${id}" value="${opt}">
-                        <div class="checkbox-checkmark">✓</div>
+                    // Same markup as the radio cards, with a checkbox instead of a radio
+                    const card = document.createElement("div");
+                    card.className = "glow-wrap radio-glow";
+                    card.innerHTML = `
+                        <div class="radio-option multi-option">
+                            <img class="radio-icon" src="windows/wwwroot/assets/images/${clean}.png" alt="">
+                            <span class="radio-label-text">${opt}</span>
+                            <input type="checkbox" id="${id}" value="${opt}">
+                        </div>
                     `;
 
-                    tile.addEventListener("click", () => {
-                        const input = tile.querySelector("input");
-                        input.checked = !input.checked;
-                        tile.classList.toggle("selected", input.checked);
+                    card.addEventListener("click", () => {
+                        if (isTransitioning) return;
+                        const input = card.querySelector("input");
+                        setMultiSelected(card, !input.checked);
                     });
 
-                    radioContainer.appendChild(tile);
+                    radioContainer.appendChild(card);
                 });
+
+                // Text box for "Other", hidden until Other is selected
+                if (q.options.includes(OTHER_OPTION)) {
+                    const otherWrap = document.createElement("div");
+                    otherWrap.className = "other-text-wrap hide";
+                    otherWrap.id = "otherTextWrap";
+                    otherWrap.innerHTML = `
+                        <div class="contact-field">
+                            <label class="field-label" for="otherTextInput">Other (please describe)</label>
+                            <div class="email-glow-wrap">
+                                <input type="text" id="otherTextInput" maxlength="200" placeholder="What are you hoping to learn about?">
+                            </div>
+                        </div>
+                    `;
+                    radioContainer.appendChild(otherWrap);
+                }
 
                 return; // ⬅ We're done for checkbox questions
             }
@@ -1771,11 +1837,12 @@
             // CHECKBOX QUESTION
             // --------------------------
             if (q.isCheckbox) {
-                const checkedBoxes = Array.from(
-                    radioContainer.querySelectorAll("input[type='checkbox']:checked")
-                ).map(cb => cb.value);
+                // "Other" is saved with what they typed, e.g. "Other: Internships"
+                const otherText = (document.getElementById("otherTextInput")?.value || "").trim();
 
-                value = checkedBoxes; // store array of answers
+                value = Array.from(
+                    radioContainer.querySelectorAll("input[type='checkbox']:checked")
+                ).map(cb => (cb.value === OTHER_OPTION && otherText) ? `${OTHER_OPTION}: ${otherText}` : cb.value);
             }
 
             // --------------------------
@@ -1837,7 +1904,7 @@
             });
         });
 
-            
+
         document.getElementById("backButton").addEventListener("click", () => {
             if (history.length === 0) return; // can't go back
 
@@ -1852,6 +1919,24 @@
 
             // Restore the previous answer
             const q = questions[qIndex];
+
+            // Multi-select: re-tick the cards and refill the "Other" text
+            if (q.isCheckbox && Array.isArray(last.value)) {
+                radioContainer.querySelectorAll(".multi-option").forEach(opt => {
+                    const card = opt.parentElement;
+                    const input = opt.querySelector("input");
+                    const saved = last.value.find(v =>
+                        v === input.value || (input.value === OTHER_OPTION && v.startsWith(OTHER_OPTION + ":"))
+                    );
+                    if (!saved) return;
+
+                    setMultiSelected(card, true);
+                    if (input.value === OTHER_OPTION && saved.includes(":")) {
+                        document.getElementById("otherTextInput").value = saved.slice(OTHER_OPTION.length + 1).trim();
+                    }
+                });
+                return;
+            }
 
             if (q.options) {
                 const radios = radioContainer.querySelectorAll("input[type='radio']");
